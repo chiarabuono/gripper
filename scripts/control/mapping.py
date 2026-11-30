@@ -3,6 +3,19 @@ from scripts import config as cfg
 from dataclasses import dataclass
 
 def hand_to_target(hand):
+    """Map the hand position in the image to a target in world coordinates.
+
+    The horizontal image position gives ``y``, the vertical one gives ``z``,
+    and the apparent hand size is used as a depth cue for ``x``.
+
+    Args:
+        hand (Hand): Detected hand, with ``palm_center`` and ``size``.
+
+    Returns:
+        numpy.ndarray: Target position ``[x, y, z]`` in metres, inside the
+        ranges defined in :mod:`hand_arm.config`.
+    """
+    
     cx, cy = hand.palm_center
     depth_t = np.clip((hand.size - cfg.HAND_SIZE_FAR) / (cfg.HAND_SIZE_NEAR - cfg.HAND_SIZE_FAR), 0, 1)
     x = lerp(*cfg.X_RANGE, depth_t)

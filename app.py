@@ -1,11 +1,3 @@
-"""
-Controllo dell'end effector di un braccio robotico in MuJoCo tramite hand tracking.
-
-Dipendenze:  pip install mujoco mediapipe opencv-python numpy
-Uso:         python hand_control_mujoco.py      (ESC nella finestra webcam per uscire)
-
-"""
-
 import cv2
 import os
 import urllib.request
@@ -32,7 +24,7 @@ from scripts.config import SMOOTHING, PINCH_CLOSED, PINCH_OPEN, GRIP_SMOOTHING, 
 
 def main():
     sim = load_sim(cfg.ARM_SCENE, cfg.GRIPPER_XML, cfg.SITE_NAME)
-    camera, tracker = ComputerCamera(), HandTracker() # OutsideCamera()
+    camera, tracker = OutsideCamera(), HandTracker() # ComputerCamera()
 
     q_cmd = sim.get_q_current()          # hold the home pose until a hand appears
     target = sim.get_ee_pos()
@@ -66,8 +58,14 @@ def main():
             viewer.sync()
           
             cv2.imshow("Hand tracking (ESC per uscire)", camera.frame)
-            if (cv2.waitKey(1) & 0xFF) == 27:
+            key = cv2.waitKey(1) & 0xFF
+            if key == 27: # ESC
                 break
+            elif key == ord("h"):
+                sim.reset_home()
+                q_cmd = sim.get_q_current()
+                target = sim.get_ee_pos()
+                grip = 1.0                 # open gripper
 
 
     tracker.close()

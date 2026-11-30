@@ -1,3 +1,11 @@
+"""
+Simulation of the robot arm with its gripper.
+
+Loads the arm and the gripper into a single MuJoCo model and wraps it in
+:class:`ArmwithGripper`, which exposes the few operations the control loop
+needs: reading the end-effector pose, sending commands and opening the viewer.
+"""
+
 from dataclasses import dataclass
 import mujoco
 import numpy as np
@@ -6,25 +14,50 @@ from scripts import config as cfg
 
 @dataclass(frozen=True)
 class Chain:
-    """Indices of the joints that move the end-effector site, base to tip."""
+    """Indices of the joints that move the end-effector site, base to tip.
+
+    Attributes:
+        joint_ids: Joint indices.
+        dof_ids: Jacobian columns / ``qvel`` indices.
+        qpos_ids: ``qpos`` indices.
+        lo: Lower joint limits, in radians.
+        hi: Upper joint limits, in radians.
+        act_ids: Actuator driving each joint.
+    """
+        
     joint_ids: np.ndarray
-    dof_ids: np.ndarray      # Jacobian columns / qvel
-    qpos_ids: np.ndarray     # qpos
-    lo: np.ndarray           # joint limits [rad]
+    dof_ids: np.ndarray     
+    qpos_ids: np.ndarray     
+    lo: np.ndarray          
     hi: np.ndarray
-    act_ids: np.ndarray      # actuator driving each joint
+    act_ids: np.ndarray      
 
 @dataclass(frozen=True)
 class ArmwithGripper:
+    """MuJoCo model of the arm with the gripper attached, plus its indices.
+
+
+    Attributes:
+        model: Compiled MuJoCo model (arm and gripper).
+        data: State of the real simulation.
+        ik_data: Scratch state where the inverse kinematics writes ``qpos``.
+        site_id: End-effector site used as the IK target.
+        chain: Joints between the base and the end-effector site.
+        grip_act: Index of the gripper actuator.
+        grip_range: ``(min, max)`` control range of the gripper actuator.
+        close_at_max: ``True`` if the maximum control value closes the gripper.
+        substeps: Physics steps advanced per call to :meth:`apply`.
+    """
+
     model: mujoco.MjModel
-    data: mujoco.MjData      # the "real" simulation, driven only through ctrl
-    ik_data: mujoco.MjData   # scratch copy where the IK writes qpos
+    data: mujoco.MjData      
+    ik_data: mujoco.MjData
     site_id: int
     chain: Chain
     grip_act: int
     grip_range: tuple
     close_at_max: bool = True
-    substeps: int = 10       # physics steps per camera frame
+    substeps: int = 10       
 
     # ---- state queries ----
     def get_ee_pos(self):
@@ -37,6 +70,24 @@ class ArmwithGripper:
         """Start the IK from the real arm pose (call once, not every frame)."""
         self.ik_data.qpos[:] = self.data.qpos
         mujoco.mj_forward(self.model, self.ik_data)
+
+    def reset_home(self) -> None:
+        """Put the arm and the gripper back at the home pose.
+
+        Uses the first keyframe of the model if it has one, otherwise the default
+        pose. Velocities and simulated time are reset, and the IK state is
+        re-synchronised so it does not keep commanding the old pose.
+
+        Note:
+            The caller must also reset its own commands (``q_cmd``, target, grip),
+            because they live outside the simulation.
+        """
+        if self.model.nkey > 0:
+            mujoco.mj_resetDataKeyframe(self.model, self.data, 0)
+        else:
+            mujoco.mj_resetData(self.model, self.data)
+        mujoco.mj_forward(self.model, self.data)      # refresh site_xpos
+        self.sync_ik()
 
     def apply(self, q_cmd, grip):
         """q_cmd: joint targets [rad]. grip: 1 = open, 0 = closed."""

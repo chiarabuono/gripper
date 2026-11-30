@@ -11,7 +11,7 @@ SITE_NAME = "attachment_site"
 CLOSE_AT_MAX = True            # Robotiq: ctrl max = closed
 
 # ---- Workspace [m] -----------------------------------------------------
-X_RANGE = (0.15, 0.50)    # profondita' (davanti al robot)
+X_RANGE = (0.15, 1.0)    # profondita' (davanti al robot)
 Y_RANGE = (-0.5, 0.5)   # sinistra/destra
 Z_RANGE = (0.10, 1.20)    # altezza
 

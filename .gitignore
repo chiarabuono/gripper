@@ -1,2 +1,24 @@
-__pycache__
-*png
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Documentation build output
+docs/build/
+
+# MuJoCo
+MUJOCO_LOG.TXT
+
+# Generated images
+menagerie_images/
+
+# Heavy or external files
+mujoco_menagerie/
+scripts/hand_landmarker.task
+
+# Editor and OS
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
