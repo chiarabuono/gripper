@@ -36,6 +36,33 @@ def desired_rot(roll, pitch, az):
     y  = np.cross(a, x)
     return np.column_stack([x, y, a])
 
-@dataclass(frozen=True)
-class State:
-    pass
+@dataclass
+class ControlState:
+    target: np.ndarray
+    q_cmd: np.ndarray
+    grip: float = 1.0                  # 1 = open, 0 = closed
+    pitch: float = -np.pi / 2          # start pointing down
+    roll: float = 0.0
+
+
+def update_Rd(state, hand):
+    """Filter the hand measurements into the control state. Returns the desired rotation."""
+    state.target = (1 - cfg.SMOOTHING) * state.target + cfg.SMOOTHING * hand_to_target(hand)
+
+    g_raw = np.clip((hand.pinch_ratio - cfg.PINCH_CLOSED) / (cfg.PINCH_OPEN - cfg.PINCH_CLOSED), 0, 1)
+    state.grip = (1 - cfg.GRIP_SMOOTHING) * state.grip + cfg.GRIP_SMOOTHING * g_raw
+
+    # skip the pitch when the fingers point at the camera (foreshortened hand)
+    # if hand.dist(0, 9) > 0.5 * hand.size * hand.w:
+    #     p_raw = cfg.PITCH_SIGN * np.clip(hand.pitch, np.radians(-85), np.radians(85))
+    #     state.pitch = (1 - cfg.SMOOTHING) * state.pitch + cfg.SMOOTHING * p_raw
+
+    roll = hand.roll
+    # if roll is not None:
+    #     r = cfg.ROLL_SIGN * cfg.ROLL_GAIN * roll
+    #     r = np.sign(r) * max(abs(r) - np.radians(cfg.ROLL_DEADZONE_DEG), 0.0)   # dead zone
+    #     r = np.clip(r, -np.radians(cfg.ROLL_MAX_DEG), np.radians(cfg.ROLL_MAX_DEG))
+    #     state.roll = (1 - cfg.SMOOTHING) * state.roll + cfg.SMOOTHING * r
+
+    az = np.arctan2(state.target[1], state.target[0])
+    return desired_rot(cfg.ROLL_OFFSET, state.pitch, az)

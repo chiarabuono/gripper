@@ -28,3 +28,9 @@ IK_ITERS = 5
 IK_DAMPING = 1e-2
 IK_STEP = 0.5
 ORI_WEIGHT = 0.5
+
+ROLL_SIGN = 1             # use -1 if the gripper turns the wrong way
+ROLL_GAIN = 1.0
+ROLL_DEADZONE_DEG = 8     # ignore small tremors around zero
+ROLL_MAX_DEG = 90
+ROLL_OFFSET = 0.0                 # rotazione fissa delle piastre attorno all'asse di approccio
